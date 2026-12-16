@@ -1,2 +1,5 @@
-# lakhan-automates-resources
-Free automation workflows, Excel templates and practical resources for working professionals.
+# Lakhan Automates Resource Library
+
+Static educational catalogue. No payments, accounts, tracking or external dependencies. Open index.html locally to preview. Upload the CONTENTS of this folder to the root of your public repository (not the enclosing folder or ZIP). In Settings → Pages choose Deploy from a branch, main, / (root), then Save. Use the website URL displayed in Pages settings.
+
+To add an item: create a folder for its public files, copy the entry in catalog.js and edit its unique id, category, description, version, requirements, files and notes. All file links are relative to the site root. Commit changes to main. Share the site URL plus #wf-001 for the first resource. Test new file links and review all content for personal data, credentials, private IDs and distribution rights before committing. The workflow is the generic v2 with placeholders, not an export of a configured mailbox. Its use is subject to the limitations in its setup guide. No license grant is implied by this site scaffold; decide resource licensing before public distribution.

@@ -1,0 +1,323 @@
+{
+  "name": "LA | Email attachment collection v2 - Live and Batch",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "subject:LADEMO has:attachment",
+          "readStatus": "both"
+        },
+        "options": {
+          "downloadAttachments": true,
+          "dataPropertyAttachmentsPrefixName": "attachment_"
+        }
+      },
+      "id": "d8b60f3e-9350-4661-93ef-630d25a82934",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// SETUP: paste the four Google Drive folder IDs below (not full URLs).\nconst folders = {\n  Invoices: 'PASTE_INVOICES_FOLDER_ID',\n  'Bank Statements': 'PASTE_BANK_STATEMENTS_FOLDER_ID',\n  'Sales Reports': 'PASTE_SALES_REPORTS_FOLDER_ID',\n  Other: 'PASTE_OTHER_FOLDER_ID',\n};\nif (Object.values(folders).some(v => !/^[A-Za-z0-9_-]+$/.test(v) || v.startsWith('PASTE_'))) {\n  throw new Error('Configure all four destination folder IDs in this node first.');\n}\nconst out = [];\nfor (const [i, email] of $input.all().entries()) {\n  const msg = email.json;\n  const id = String(msg.id || '');\n  if (!id) throw new Error('Gmail message ID missing');\n  for (const [key, attachment] of Object.entries(email.binary || {})) {\n    if (!/^attachment_\\d+$/.test(key)) continue;\n    const original = String(attachment.fileName || '');\n    const ext = original.match(/\\.(pdf|csv|xlsx|xls)$/i);\n    if (!ext) continue; // allow only demo business-document extensions\n    const filename = original.replace(/[\\\\/\\u0000-\\u001f]/g, '_');\n    const lower = filename.toLowerCase();\n    const category = /invoice|\\binv[_ -]/.test(lower) ? 'Invoices' :\n      /bank|statement/.test(lower) ? 'Bank Statements' :\n      /sales|revenue/.test(lower) ? 'Sales Reports' : 'Other';\n    const attachmentKey = id + '_' + key;\n    const storedName = filename.slice(0, -ext[0].length) + '__' + attachmentKey + ext[0];\n    out.push({json: {\n      message_id: id, attachment_key: attachmentKey, original_filename: original,\n      stored_filename: storedName, category, folder_id: folders[category],\n      sender: String(msg.from?.text || msg.headers?.from || ''),\n      subject: String(msg.subject || ''), received_at: String(msg.date || ''),\n    }, binary: {data: attachment}, pairedItem: {item: i}});\n  }\n}\nreturn out;"
+      },
+      "id": "09a9f789-66f7-4fbb-9874-4701ff44687f",
+      "name": "Split and classify attachments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ $json.stored_filename }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.folder_id }}"
+        },
+        "options": {}
+      },
+      "id": "c99cd19d-acd7-4a78-a776-f2d36232caa1",
+      "name": "Upload to category folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        580,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Attachment Register"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "attachment_key": "={{ String($('Split and classify attachments').item.json.attachment_key || '').replace(/^[=+\\-@]/, m => \"'\" + m) }}",
+            "received_at": "={{ String($('Split and classify attachments').item.json.received_at || '').replace(/^[=+\\-@]/, m => \"'\" + m) }}",
+            "sender": "={{ String($('Split and classify attachments').item.json.sender || '').replace(/^[=+\\-@]/, m => \"'\" + m) }}",
+            "subject": "={{ String($('Split and classify attachments').item.json.subject || '').replace(/^[=+\\-@]/, m => \"'\" + m) }}",
+            "original_filename": "={{ String($('Split and classify attachments').item.json.original_filename || '').replace(/^[=+\\-@]/, m => \"'\" + m) }}",
+            "category": "={{ String($('Split and classify attachments').item.json.category || '').replace(/^[=+\\-@]/, m => \"'\" + m) }}",
+            "stored_filename": "={{ String($('Split and classify attachments').item.json.stored_filename || '').replace(/^[=+\\-@]/, m => \"'\" + m) }}",
+            "drive_file_id": "={{ $json.id }}",
+            "drive_link": "={{ 'https://drive.google.com/open?id=' + $json.id }}",
+            "status": "Saved"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "attachment_key",
+              "displayName": "attachment_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sender",
+              "displayName": "sender",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "original_filename",
+              "displayName": "original_filename",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "stored_filename",
+              "displayName": "stored_filename",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "drive_file_id",
+              "displayName": "drive_file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "drive_link",
+              "displayName": "drive_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "06db7b4b-3746-4192-8892-0f756f7af836",
+      "name": "Log successful upload",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        860,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## LA | Email attachment collection v2\n- Manual Trigger: fetch ALL matching existing emails for the batch demo.\n- Gmail Trigger: automatically process new matching emails after activation.\n- Connect both Gmail nodes to the same demo mailbox, then Drive and Sheets.\n- Set four folder IDs in the Code node and the spreadsheet ID in the log node.\n- Code mode: Run Once for All Items.\n\nFilter: subject:LADEMO has:attachment (read and unread).\nTest through the Code node first: 5 emails / 6 attachments if all samples arrived.\nNo duplicate prevention: do not replay uploads or run both branches on overlapping messages. No email deletion or sending.",
+        "width": 800,
+        "height": 340,
+        "color": 4
+      },
+      "id": "058b20ce-d3ef-4add-a289-a96eaf51123a",
+      "name": "Setup and safety",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -300,
+        -400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e003cd42-1c63-417e-ac9e-b2d114bf84be",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -300,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": true,
+        "simple": false,
+        "filters": {
+          "q": "subject:LADEMO has:attachment",
+          "readStatus": "both"
+        },
+        "options": {
+          "downloadAttachments": true,
+          "dataPropertyAttachmentsPrefixName": "attachment_"
+        }
+      },
+      "id": "9b2da2e8-ab79-4130-b8a2-04ca971780f8",
+      "name": "Gmail - Get all matching emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Split and classify attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split and classify attachments": {
+      "main": [
+        [
+          {
+            "node": "Upload to category folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to category folder": {
+      "main": [
+        [
+          {
+            "node": "Log successful upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Get all matching emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Get all matching emails": {
+      "main": [
+        [
+          {
+            "node": "Split and classify attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
