@@ -90,6 +90,38 @@ const RESOURCES = [
     "notes": "Lite supports limited PDF counts, fields and pages; no OCR. Review extracted values. If the direct file is not hosted here yet, the button opens the existing pay-what-you-want listing; enter 0 to obtain the free copy."
   },
   {
+    "id": "app-004",
+    "category": "Free Software",
+    "type": "Windows · EXE",
+    "title": "Automated Presentation Generator Lite",
+    "summary": "Turn Excel or CSV data into editable PowerPoint slides. Preview your report, check the figures and export a PPTX using four starter projects.",
+    "version": "0.6.3",
+    "difficulty": "Beginner",
+    "requirements": [
+      "Windows x64",
+      "WebView2",
+      "Excel or CSV"
+    ],
+    "icon": "software",
+    "art": [
+      "EXCEL / CSV",
+      "PPTX"
+    ],
+    "files": [
+      {
+        "label": "Download Lite · 46.2 MB",
+        "path": "software/APP-004/LakhanPresentationsLiteSetup.exe",
+        "kind": "EXE"
+      },
+      {
+        "label": "View Pro",
+        "path": "https://lakhanai.gumroad.com/l/ppt",
+        "external": true
+      }
+    ],
+    "notes": "Works offline without a license key. Start with Monthly sales review. Lite allows two data sources, five measures, two rules and up to 15 output slides. The Windows installer is unsigned. Pro is a separate paid download."
+  },
+  {
     "id": "app-003",
     "category": "Free Software",
     "type": "Windows · EXE",
